@@ -171,6 +171,89 @@ def predict_blend(bundle, X, beta: float = BETA) -> np.ndarray:
         bundle["mt"], X)
 
 
+# ---------------------------------------------------------------------------
+# the linear stacker on top of both head sets
+# ---------------------------------------------------------------------------
+
+#: How much of the stacker to use: `lam * stacked + (1 - lam) * blend`.
+#:
+#: What the stacker is. Every head above is fitted on one cell type (or on one
+#: contrast) alone, and `BETA` then mixes the two sets with one number shared
+#: by all three. The stacker replaces that one number with a small linear model
+#: per cell type, fitted on the six out-of-fold columns -- the three per-cell
+#: predictions and the three mean/delta ones -- so each cell type learns its
+#: own mix *and* how much to borrow from the other two cell types.
+#:
+#: This subsumes two things we tried separately. The gamma reshaping of step 1
+#: is the slice `W = gamma*I + (1-gamma)/3 * J`, and a prediction chain is a
+#: particular sparse `W`; fitting `W` gives every chain order at once.
+#:
+#: Measured on the committed folds, `W` fitted nested (for each fold, from the
+#: other four only) so the score stays honest:
+#:
+#:   lam     0.0    0.2    0.4    0.5    0.6    0.7    0.8    1.0
+#:   total 38.66  38.92  39.07  39.13  39.15  39.15  39.12  39.05
+#:
+#: Monotone up to a flat plateau at 0.5-0.8; every lam > 0 beats lam = 0.
+#: 0.6 is the middle of that plateau. Two checks that it is real:
+#:
+#: * Refitting `W` on *shuffled* labels collapses the total to 36.37, well
+#:   below the 38.66 reference. A leak would have kept it high.
+#: * Per fold the gain is +1.24, +0.37, +0.04, +1.03, -0.51 (mean +0.44). One
+#:   fold is negative, which is why lam stays at 0.6 rather than at the peak.
+#:
+#: This is the first change where S2 and S4 rise *together* (6.77 -> 7.14 and
+#: 16.80 -> 16.92). Everything before it traded one for the other.
+#:
+#: The caveat to keep in mind: `W` is fitted on out-of-fold predictions, but at
+#: inference the heads have seen all the data and are sharper than their OOF
+#: selves. That mismatch is why we hold lam below the measured optimum.
+STACK_LAM = 0.6
+
+#: Ridge penalty for the stacker fit. The score is flat in it (0, 1 and 10 all
+#: land within 0.01), so this is insurance against a degenerate fold, not a
+#: tuned parameter.
+STACK_RIDGE = 1.0
+
+
+def stack_inputs(z_base: np.ndarray, z_mt: np.ndarray) -> np.ndarray:
+    """(n, 6) design matrix for the stacker: per-cell heads, then mean/delta."""
+    return np.hstack([z_base, z_mt])
+
+
+def fit_stacker(Z: np.ndarray, Y: np.ndarray, weights=None, ridge: float = None) -> dict:
+    """Least squares per cell type of measured log2 on `Z`, with an intercept.
+
+    Rows are masked per cell type, exactly as the heads are, and the actives
+    carry `ACTIVE_WEIGHTS` -- the same alignment with the scoring that the
+    heads use, and it matters here: unweighted, the stacker gains +0.05 instead
+    of +0.46.
+    """
+    weights = ACTIVE_WEIGHTS if weights is None else weights
+    ridge = STACK_RIDGE if ridge is None else ridge
+    out = {}
+    for ci, c in enumerate(CELLS):
+        m = np.isfinite(Y[:, ci])
+        A, y = Z[m], Y[m, ci]
+        sw = np.sqrt(np.where(y > 0, weights[c], 1.0))[:, None]
+        A, y = A * sw, y * sw.ravel()
+        A = np.column_stack([A, np.ones(len(A))])
+        if ridge > 0:
+            n = A.shape[1]
+            A = np.vstack([A, np.sqrt(ridge) * np.eye(n)])
+            y = np.concatenate([y, np.zeros(n)])
+        out[c] = np.linalg.lstsq(A, y, rcond=None)[0]
+    return out
+
+
+def apply_stacker(stack: dict, Z: np.ndarray, blend: np.ndarray,
+                  lam: float = None) -> np.ndarray:
+    """`lam * (Z @ W + intercept) + (1 - lam) * blend`, column order = CELLS."""
+    lam = STACK_LAM if lam is None else lam
+    pred = np.column_stack([Z @ stack[c][:-1] + stack[c][-1] for c in CELLS])
+    return lam * pred + (1.0 - lam) * blend
+
+
 def calibrate(z: np.ndarray, Y: np.ndarray, local_s3_correction: bool = True):
     """Fit the shared slope `a` and per-cell offsets `b` that maximise block 3.
 

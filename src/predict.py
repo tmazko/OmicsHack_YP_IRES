@@ -28,8 +28,16 @@ def predict(in_csv, out_csv, model_path=None):
     if list(X.columns) != bundle["columns"]:
         raise ValueError("feature columns differ from the ones the model was trained on")
 
-    z = models.predict_blend(bundle["models"], X.to_numpy(np.float32),
-                             beta=bundle.get("beta", models.BETA))
+    Xv = X.to_numpy(np.float32)
+    beta = bundle.get("beta", models.BETA)
+    z_base = models.predict_all(bundle["models"]["base"], Xv)
+    z_mt = models.predict_multitask(bundle["models"]["mt"], Xv)
+    blend = beta * z_base + (1.0 - beta) * z_mt
+    if bundle.get("stack") is None:
+        z = blend
+    else:
+        z = models.apply_stacker(bundle["stack"], models.stack_inputs(z_base, z_mt),
+                                 blend, lam=bundle.get("lam", models.STACK_LAM))
     a, b = bundle["cal"]
     sub = submission.to_submission(d.guid, d.sequence, models.apply_calibration(z, a, b))
     submission.validate(sub).to_csv(out_csv, index=False)

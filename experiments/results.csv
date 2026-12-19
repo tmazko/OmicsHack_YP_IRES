@@ -29,3 +29,4 @@ date,who,branch,feature_set,model,S1,S2,S3,S4,total
 2026-12-19,mazko,beta0.7-adopted,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.7",13.95,6.77,1.14,16.8,38.66
 2026-12-20,tanya,gamma0.95-beta0.7,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta, beta=0.7, spread gamma=0.95",13.89,6.82,1.22,16.8,38.73
 2026-12-20,tanya,gamma0.95-beta0.8,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta, beta=0.8, spread gamma=0.95",13.89,6.89,1.24,16.74,38.74
+2026-12-20,mazko,stacker-lam0.6,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta beta=0.7 + linear stacker lam=0.6",13.87,7.14,1.22,16.92,39.15

@@ -24,21 +24,41 @@ RESULTS_COLUMNS = ["date", "who", "branch", "feature_set", "model",
                    "S1", "S2", "S3", "S4", "total"]
 
 
-def cross_validate(df, X, params=None, weights=None, beta=None):
-    """Out-of-fold predicted log2, using the folds from experiments/folds.csv.
+def cross_validate(df, X, params=None, weights=None):
+    """Out-of-fold predicted log2 from both head sets, kept separate.
 
-    Fits both sets of heads per fold and blends them with `models.BETA`; pass
-    `beta=1.0` for the per-cell heads alone.
+    Returns `(oof_base, oof_mt, Y)`. They are returned unblended because the
+    stacker is fitted on all six columns; `models.BETA` combines them only as
+    the fallback that `models.STACK_LAM` mixes back in.
     """
     weights = models.ACTIVE_WEIGHTS if weights is None else weights
-    beta = models.BETA if beta is None else beta
     Y = data.targets(df)
     Xv = X.to_numpy(np.float32)
-    oof = np.full_like(Y, np.nan)
+    oof_base, oof_mt = np.full_like(Y, np.nan), np.full_like(Y, np.nan)
     for tr, va in cv.split(df):
         bundle = models.fit_blend(Xv[tr], Y[tr], params=params, weights=weights)
-        oof[va] = models.predict_blend(bundle, Xv[va], beta=beta)
-    return oof, Y
+        oof_base[va] = models.predict_all(bundle["base"], Xv[va])
+        oof_mt[va] = models.predict_multitask(bundle["mt"], Xv[va])
+    return oof_base, oof_mt, Y
+
+
+def nested_stack_oof(df, oof_base, oof_mt, Y, beta=None, lam=None, weights=None):
+    """Honest out-of-fold prediction of the stacker.
+
+    For each committed fold, `W` is fitted on the other four folds only and
+    applied to the held-out one, so no fold's labels ever reach the `W` that
+    scores it. Fitting `W` on the same rows it is scored on would be plainly
+    optimistic -- seven free coefficients per cell type.
+    """
+    beta = models.BETA if beta is None else beta
+    lam = models.STACK_LAM if lam is None else lam
+    Z = models.stack_inputs(oof_base, oof_mt)
+    blend = beta * oof_base + (1.0 - beta) * oof_mt
+    out = np.empty_like(blend)
+    for tr, va in cv.split(df):
+        stack = models.fit_stacker(Z[tr], Y[tr], weights=weights)
+        out[va] = models.apply_stacker(stack, Z[va], blend[va], lam=lam)
+    return out
 
 
 def append_result(row: dict, path=None) -> None:
@@ -54,15 +74,18 @@ def append_result(row: dict, path=None) -> None:
 
 
 def run(sets=("kmer",), name="baseline", model_name="lgbm-per-cell",
-        who=None, params=None, save=True, log=True, weights=None, beta=None):
+        who=None, params=None, save=True, log=True, weights=None, beta=None,
+        lam=None):
     weights = models.ACTIVE_WEIGHTS if weights is None else weights
     beta = models.BETA if beta is None else beta
+    lam = models.STACK_LAM if lam is None else lam
     df = data.load_train()
     X = build(df, list(sets))
     print(f"{len(df)} rows, {X.shape[1]} features, sets={list(sets)}")
-    print(f"active weights: {weights}  beta: {beta}")
+    print(f"active weights: {weights}  beta: {beta}  stack lam: {lam}")
 
-    oof, Y = cross_validate(df, X, params=params, weights=weights, beta=beta)
+    oof_base, oof_mt, Y = cross_validate(df, X, params=params, weights=weights)
+    oof = nested_stack_oof(df, oof_base, oof_mt, Y, beta=beta, lam=lam, weights=weights)
     a, b = models.calibrate(oof, Y)
     print(f"calibration: slope={a:.3f} offsets={np.round(b, 3).tolist()}")
 
@@ -74,9 +97,14 @@ def run(sets=("kmer",), name="baseline", model_name="lgbm-per-cell",
     if save:
         fitted = models.fit_blend(X.to_numpy(np.float32), Y, params=params,
                                   weights=weights)
+        # The stacker ships fitted on the *full* out-of-fold matrix: it is the
+        # one part of the model that must never see a head's in-sample output.
+        stack = models.fit_stacker(models.stack_inputs(oof_base, oof_mt), Y,
+                                   weights=weights)
         paths.ensure_dirs()
         joblib.dump({"models": fitted, "cal": (a, b), "sets": list(sets),
-                     "beta": beta, "columns": list(X.columns)}, paths.MODEL_PATH)
+                     "beta": beta, "stack": stack, "lam": lam,
+                     "columns": list(X.columns)}, paths.MODEL_PATH)
         print(f"saved {paths.MODEL_PATH}")
 
     if log:
@@ -104,9 +132,12 @@ def main():
     p.add_argument("--beta", type=float, default=None,
                    help="blend weight of the per-cell heads; 1.0 disables the "
                         "mean/delta heads. Default models.BETA")
+    p.add_argument("--lam", type=float, default=None,
+                   help="how much of the linear stacker to use; 0.0 disables it. "
+                        "Default models.STACK_LAM")
     args = p.parse_args()
     run(sets=args.sets, name=args.name, model_name=args.model, who=args.who,
-        save=not args.no_save, log=not args.no_log, beta=args.beta)
+        save=not args.no_save, log=not args.no_log, beta=args.beta, lam=args.lam)
 
 
 if __name__ == "__main__":

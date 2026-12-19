@@ -58,7 +58,7 @@ pip install numpy==2.4.6 pandas==3.1.2 scipy==1.17.1 scikit-learn==1.9.1 \
 
 ```bash
 python -m src.train --sets kmer positional structure \
-                    --name reproduce --model "lgbm 5/8/1 seeds=0,1,2 beta=0.7"
+                    --name reproduce --model "lgbm 5/8/1 seeds=0,1,2 beta=0.7 stacker lam=0.6"
 ```
 
 This writes `experiments/artifacts/model.joblib` and appends one line to
@@ -76,8 +76,10 @@ cache, which is the slow part:
 
 Each fold fits seven heads x three seeds: three per-cell heads, plus one head
 on the row mean of log2 and three on the deviation from it. The two sets are
-blended in log2 space with `src/models.BETA = 0.7`. See that constant's comment
-for the measured curve, and `docs/figs/beta_curve.png` for its picture.
+blended in log2 space with `src/models.BETA = 0.7`, and a small linear stacker
+then remixes the six resulting columns per cell type (`src/models.STACK_LAM`).
+See those constants' comments for the measured curves, and
+`docs/figs/beta_curve.png` / `docs/figs/gamma_grid.png` for the pictures.
 
 The cache lands in `experiments/artifacts/structure.parquet`, keyed by a hash
 of the sequence, and is **not** in git (it is a 600 KB derived artifact). It is
@@ -104,6 +106,7 @@ positive, enforced in `src/submission.validate()`, because the scorer takes
 |---|---|
 | model seeds | `src/models.SEED = 0`, `src/models.SEEDS = (0, 1, 2)` |
 | blend weight | `src/models.BETA = 0.7`, also stored inside `model.joblib` |
+| stacker weight | `src/models.STACK_LAM = 0.6`; `W` itself is stored in `model.joblib` |
 | fold seed | `src/cv.SEED = 0` |
 | CV split | `experiments/folds.csv`, committed — generated once and never regenerated |
 | paths | `src/paths.py` only; override the root with `IRES_ROOT` |
@@ -127,15 +130,19 @@ Out-of-fold on the committed folds, `kmer+positional+structure`, active weights
 
 | block | points | available |
 |---|---|---|
-| 1. IRES prediction accuracy (AUPRC) | 13.95 | 21 |
-| 2. Quantitative activity, rank | 6.77 | 18 |
-| 3. Quantitative activity, magnitude | 1.14 | 15 |
-| 4. Cell-type discrimination | 16.80 | 21 |
-| **total** | **38.66** | **75** |
+| 1. IRES prediction accuracy (AUPRC) | 13.87 | 21 |
+| 2. Quantitative activity, rank | 7.14 | 18 |
+| 3. Quantitative activity, magnitude | 1.22 | 15 |
+| 4. Cell-type discrimination | 16.92 | 21 |
+| **total** | **39.15** | **75** |
 
-Per cell type: mtubes AUPRC 0.568 / rho +0.225, tcell 0.796 / +0.420,
-hepa 0.883 / +0.484. Spearman on the pair differences that block 4 scores:
-+0.640, +0.870, +0.890.
+Per cell type: mtubes AUPRC 0.560 / rho +0.228, tcell 0.793 / +0.428,
+hepa 0.880 / +0.487. Spearman on the pair differences that block 4 scores:
++0.662, +0.867, +0.889.
+
+The stacker's `W` is fitted on the out-of-fold matrix, and the score above is
+measured with `W` refitted inside every fold (`train.nested_stack_oof`), so no
+fold's labels reach the `W` that scores it.
 
 Every run we have made is in `experiments/results.csv`.
 
