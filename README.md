@@ -9,7 +9,14 @@ PV IRES reference variant**, at a scale usable for metagenomic screening.
 ## Repository contents
 
 ```
+src/              the pipeline — data, folds, features, models, scoring, inference
+notebooks/        one per author; thin wrappers over src/
+experiments/      folds.csv (the committed CV split) and results.csv (the run log)
+docs/             write-ups
+CLAUDE.md         task, scoring, traps and team conventions — read this first
+
 Task/        Winter Omics Hackathon — IRES for circRNA CellTypes-UpdatedScoring.docx
+             BonusTaskDescription.md             hepatocyte-specialized bonus model
 Data/        WinOmicsHack_YP_IRES_train.tsv      MPRA training set (organizer-provided)
 Submission/  submission_template.csv             empty submission template
              scoring_leaflet.pdf                 exact scoring formulas and constants
@@ -63,6 +70,162 @@ which covers the caveats. In short: the counts are **raw** — normalise (CPM, T
 factors) before comparing anything, as sequencing depth differs between the series — the
 purpose is **qualitative** (which genes are on in each cell type), not a calibrated measure of
 expression differences, and the gene symbols are a convenience mapping, not authoritative.
+
+## The pipeline
+
+```bash
+conda env create -f environment.yml && conda activate ires
+
+python -m src.train                                        # cross-validate, fit, save
+python -m src.predict benchmark.csv submission_TEAM.csv    # inference
+```
+
+`benchmark.csv` is the submission template without predictions: `guid` and
+`sequence` are the only columns read. Output is
+`guid,sequence,rel_mtubes,rel_tcell,rel_hepa` — ratios, finite and strictly
+positive. Seeds are fixed (`src/models.SEED`, `src/cv.SEED`).
+
+Paths come from one place. `src/paths.py` reads `IRES_ROOT` from the
+environment and falls back to the repository, so the same code runs locally and
+on a Colab runtime that only has a `git clone`.
+
+### Architecture
+
+One gradient-boosted regressor per cell type over a shared sequence
+representation, then a single global recalibration.
+
+1. **Features** (`src/features/`, a registry of `add(df)` functions). 5-mer
+   composition, positional composition by thirds and fifths, and RNA secondary
+   structure. Everything is computed from the sequence alone: the benchmark
+   supplies `guid` and `sequence`, so `family` and `taxonomy` cannot be joined
+   at inference time and are forbidden as inputs.
+
+2. **Three LightGBM heads**, one per cell type, on `log2` activity. Missingness
+   is masked per cell type, never imputed and never dropped by row: the 88
+   sequences without a hepatocyte reading are 86 Picornaviridae with a 61 %
+   myotube active rate against a 12.3 % base rate, so they are an enriched
+   sub-library rather than random dropout.
+
+   True actives carry a training weight of 5 / 8 / 1 for myotubes / T cells /
+   hepatocytes. Blocks 2 and 3 are scored on actives only, while most rows are
+   inactive, so an unweighted fit spends its capacity telling −6 from −7, which
+   no block rewards. The weight is worth about +1.3 points, and the gain tracks
+   how rare the actives are — hepatocytes, already 56 % active, gain nothing and
+   lose AUPRC when weighted, so they stay at 1.
+
+3. **Affine recalibration** (`src/models.calibrate`). Blocks 1, 2 and 4 are rank
+   based, so one shared positive slope with per-cell offsets leaves all three
+   untouched — including block 4, where the pair difference maps to
+   `a·Δ + const`, monotone in `Δ`. Only block 3 moves, so the slope is fitted
+   against block 3 directly. A *per-cell* slope would reorder block 4 and is
+   never used; a per-cell *weight* (above) is safe, because it changes what each
+   head is fitted on rather than how the outputs compare.
+
+### Validation
+
+`GroupKFold(n_splits=5)` grouped by `cluster`, written once to
+`experiments/folds.csv` and read from there afterwards, so four people compare
+scores on one split. Within multi-member clusters, labels agree 76.6 % of the
+time against a 36.9 % permutation null (p < 0.001): a plain `KFold` puts
+near-duplicates on both sides and inflates every number.
+
+`src/scoring.py` reimplements all four blocks from the leaflet. Scores are
+computed once over the assembled out-of-fold predictions, not averaged across
+folds, because blocks 1 and 4 are non-linear in sample size.
+
+**One correction matters.** `R_hi` is the constant predictor's error on the
+*benchmark* actives, which are tighter than the training actives (0.4911 /
+0.6976 / 0.3858 against 0.6614 / 0.7677 / 0.4345). Comparing a training CV RMSE
+to `R_hi` directly reads a flat zero even for a model with real signal. Pass
+`local_s3_correction=True` when scoring CV predictions; leave it off against
+real benchmark labels.
+
+### Result
+
+Out-of-fold, `kmer+positional+structure` with the 5/8/1 weights:
+
+| block | points | available |
+|---|---|---|
+| 1. IRES prediction accuracy (AUPRC) | 13.80 | 21 |
+| 2. Quantitative activity, rank | 6.74 | 18 |
+| 3. Quantitative activity, magnitude | 1.11 | 15 |
+| 4. Cell-type discrimination | 16.34 | 21 |
+| **total** | **37.99** | **75** |
+
+Every run is in `experiments/results.csv`. LightGBM is not bit-reproducible
+across thread counts, so totals move by a few tenths between machines; we treat
+anything under one point as noise.
+
+## Limitations and failure modes
+
+**Magnitude prediction is barely above a constant.** Block 3 compares against a
+single number per cell type and we clear it by hundredths of a log2 unit. Treat
+it as unsolved.
+
+**Secondary structure was added and did not help.** IRES activity is set by
+tertiary structure, so 45 ViennaRNA descriptors were built — MFE, ensemble free
+energy and diversity, fold topology, `RNAplfold` accessibility by region, the
+3′-terminal fold, start-codon geometry, polypyrimidine-tract exposure:
+
+| features | S1 | S2 | S3 | S4 | total |
+|---|---|---|---|---|---|
+| k-mer | 13.21 | 5.99 | 0.93 | 16.16 | 36.29 |
+| structure only | 10.45 | 3.48 | 0.29 | 12.40 | 26.62 |
+| k-mer + structure | 13.38 | 6.04 | 0.88 | 16.15 | 36.44 |
+
+Blocks 2 and 3 did not move; block 3 went down. Importance confirms it is not a
+computation bug — structure is offered and mostly declined, at 7.3 / 5.7 / 4.4 %
+of total gain. The strongest single feature overall is `CCC` in the 5′ third,
+with length behind it, and `kmer_CCCAC`, `w_first100_fracC` and `s3_0_diCC` are
+the same fact written three ways. MFE and ensemble diversity are global scalars
+largely set by base composition, since G–C pairing is stronger than A–U, so a
+compositional model already predicts them. What would matter — which structural
+domains are present, whether there is a pseudoknot, the fold's topology — is in
+neither representation. An independent implementation by a second team member
+reached the same conclusion with a different ten-feature set.
+
+**The hepatocyte anti-correlation is largely an aggregation artefact.** Pooled,
+`log2_hepa` correlates −0.36 with `log2_mtubes`. Within Picornaviridae alone it
+is **+0.22**; within Flaviviridae −0.65, within unannotated −0.57. The pooled
+figure is substantially driven by family composition — non-picornaviral families
+are dead in myotubes and T cells while sitting near zero in hepatocytes. The
+ITAF expression differences in the extension RNA-seq are real, but the pooled
+correlation does not demonstrate them, and no liver-specific mechanism should be
+claimed from it.
+
+**Block 4 rewards myotubes and T cells, not hepatocytes.** Hepatocyte activity
+has about 40 % of the spread of the other two (sd 1.10 against 2.55 and 2.64),
+so the pairwise difference is dominated by the other term: Spearman between
+`Δ(hepa − mtubes)` and `−log2_mtubes` alone is 0.944, against 0.561 for
+`log2_hepa`.
+
+**The activity threshold is not comparable across cell types.** Everything is
+relative to PV IRES, and PV is not equally strong in the three. In myotubes the
+median library member sits far below the reference and 12 % clear `log2 > 0`; in
+hepatocytes the median sits at +0.15 and 56 % clear it. The threshold falls in
+the middle of the hepatocyte distribution, so `active_hepa` encodes position
+against a weak reference more than the presence of IRES activity.
+
+**Taxonomy is learned implicitly and cannot be audited.** Compositional features
+let the model separate viral families, which is most of what drives block 4, but
+it has no explicit notion of IRES structural class (types I–IV and their
+differing ITAF requirements). A benchmark sequence from a family absent in
+training has no reliable prediction — which is exactly the metagenomic screening
+case this is ultimately for.
+
+**The extension RNA-seq is not used.** With three cell types, any descriptor
+derived from it collapses to a three-level categorical variable, which separate
+heads already represent exactly. It would carry information only for
+generalising to a cell type absent from training, and that is the form in which
+it is worth adding.
+
+**No external sequences were added.** IRESite, Rfam and published MPRA studies
+carry no activity labels relative to PV IRES in these three cell types, so they
+cannot inform blocks 2, 3 or 4, and would contribute to block 1 only as a weak
+presence/absence prior. Most large public IRES screens are bicistronic, and the
+task description notes that bicistronic activity predicts circular activity
+poorly — those labels measure a different quantity.
+
 
 ## Deliverables
 
