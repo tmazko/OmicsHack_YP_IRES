@@ -24,17 +24,20 @@ RESULTS_COLUMNS = ["date", "who", "branch", "feature_set", "model",
                    "S1", "S2", "S3", "S4", "total"]
 
 
-def cross_validate(df, X, params=None, weights=None):
-    """Out-of-fold predicted log2, using the folds from experiments/folds.csv."""
+def cross_validate(df, X, params=None, weights=None, beta=None):
+    """Out-of-fold predicted log2, using the folds from experiments/folds.csv.
+
+    Fits both sets of heads per fold and blends them with `models.BETA`; pass
+    `beta=1.0` for the per-cell heads alone.
+    """
     weights = models.ACTIVE_WEIGHTS if weights is None else weights
+    beta = models.BETA if beta is None else beta
     Y = data.targets(df)
     Xv = X.to_numpy(np.float32)
     oof = np.full_like(Y, np.nan)
     for tr, va in cv.split(df):
-        for ci, c in enumerate(CELLS):
-            head = models.fit_cell(Xv[tr], Y[tr, ci], params=params,
-                                   weight_active=weights[c])
-            oof[va, ci] = models.predict_cell(head, Xv[va])
+        bundle = models.fit_blend(Xv[tr], Y[tr], params=params, weights=weights)
+        oof[va] = models.predict_blend(bundle, Xv[va], beta=beta)
     return oof, Y
 
 
@@ -51,14 +54,15 @@ def append_result(row: dict, path=None) -> None:
 
 
 def run(sets=("kmer",), name="baseline", model_name="lgbm-per-cell",
-        who=None, params=None, save=True, log=True, weights=None):
+        who=None, params=None, save=True, log=True, weights=None, beta=None):
     weights = models.ACTIVE_WEIGHTS if weights is None else weights
+    beta = models.BETA if beta is None else beta
     df = data.load_train()
     X = build(df, list(sets))
     print(f"{len(df)} rows, {X.shape[1]} features, sets={list(sets)}")
-    print(f"active weights: {weights}")
+    print(f"active weights: {weights}  beta: {beta}")
 
-    oof, Y = cross_validate(df, X, params=params, weights=weights)
+    oof, Y = cross_validate(df, X, params=params, weights=weights, beta=beta)
     a, b = models.calibrate(oof, Y)
     print(f"calibration: slope={a:.3f} offsets={np.round(b, 3).tolist()}")
 
@@ -68,12 +72,11 @@ def run(sets=("kmer",), name="baseline", model_name="lgbm-per-cell",
     print(scoring.format_report(r))
 
     if save:
-        fitted = {c: models.fit_cell(X.to_numpy(np.float32), Y[:, i], params=params,
-                                     weight_active=weights[c])
-                  for i, c in enumerate(CELLS)}
+        fitted = models.fit_blend(X.to_numpy(np.float32), Y, params=params,
+                                  weights=weights)
         paths.ensure_dirs()
         joblib.dump({"models": fitted, "cal": (a, b), "sets": list(sets),
-                     "columns": list(X.columns)}, paths.MODEL_PATH)
+                     "beta": beta, "columns": list(X.columns)}, paths.MODEL_PATH)
         print(f"saved {paths.MODEL_PATH}")
 
     if log:
@@ -98,9 +101,12 @@ def main():
     p.add_argument("--who", default=None)
     p.add_argument("--no-save", action="store_true", help="do not write model.joblib")
     p.add_argument("--no-log", action="store_true", help="do not append to results.csv")
+    p.add_argument("--beta", type=float, default=None,
+                   help="blend weight of the per-cell heads; 1.0 disables the "
+                        "mean/delta heads. Default models.BETA")
     args = p.parse_args()
     run(sets=args.sets, name=args.name, model_name=args.model, who=args.who,
-        save=not args.no_save, log=not args.no_log)
+        save=not args.no_save, log=not args.no_log, beta=args.beta)
 
 
 if __name__ == "__main__":

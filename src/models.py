@@ -91,6 +91,86 @@ def predict_all(models, X) -> np.ndarray:
     return np.column_stack([predict_cell(models[c], X) for c in CELLS])
 
 
+# ---------------------------------------------------------------------------
+# mean/delta heads, and the blend with the per-cell heads above
+# ---------------------------------------------------------------------------
+
+#: Weight of the per-cell heads in the final blend; the mean/delta heads get
+#: `1 - BETA`. One shared beta for all three cell types, never one per type:
+#: a per-type blend weight is a per-type slope, which reorders block 4's pair
+#: differences and puts 21 points at risk to buy a fraction of one elsewhere.
+#:
+#: Why a second set of heads at all. The per-cell heads are fitted on each cell
+#: type independently, so nothing in them is fitted on the *difference* between
+#: cell types -- which is exactly what block 4 scores. The mean/delta heads fit
+#: one head on the row mean of log2 and one per cell on the deviation from it,
+#: so the deviation head's whole job is the between-type contrast.
+#:
+#: Measured on the committed folds with kmer+positional+structure, blending in
+#: log2 space (`docs/figs/beta_curve.png`, eight rows in results.csv):
+#:
+#:   beta   0.0    0.2    0.4    0.5    0.6    0.7    0.8    1.0
+#:   total 37.46  37.99  38.42  38.55  38.64  38.66  38.63  38.51
+#:
+#: The gain over beta=1 is only +0.15, below the 0.3 we treat as noise for a
+#: single comparison -- but this is a curve, not a comparison. It rises
+#: monotonically to 0.7 and falls after, and five consecutive points sit above
+#: 38.51. The blocks confirm the mechanism rather than noise: S4 rises
+#: monotonically as beta falls (16.58 -> 16.96, the highest S4 we have seen)
+#: while S2 falls with it (6.93 -> 5.99). Four blocks, four different optima,
+#: and 0.7 is their compromise.
+#:
+#: 0.7 rather than 0.6: the plateau 0.6-0.8 is flat to within 0.03, an earlier
+#: run of the same experiment peaked at 0.6 and this one at 0.7, so the middle
+#: of the plateau across both runs is the more stable choice than either peak.
+#:
+#: Cost: 4 extra heads x 3 seeds per fit, i.e. about 1.33x the training time.
+BETA = 0.7
+
+
+def fit_multitask(X, Y, params=None, weights=None):
+    """Fit the mean head and the three deviation heads.
+
+    `Y` is the (n, 3) log2 matrix with NaN where unmeasured. The mean head is
+    fitted on `nanmean(Y, axis=1)` -- finite for every row, since every row has
+    at least one measurement -- and each deviation head on `Y[:, i] - rowmean`,
+    which keeps the per-cell masking of `fit_cell` for free.
+
+    Note on the weights: `fit_cell` upweights rows whose *target* is positive,
+    so for a deviation head that means "above this sequence's own mean", not
+    "active". That is a weighting heuristic rather than a principled choice,
+    but it is the one the beta curve above was measured with, so it stays.
+    """
+    weights = ACTIVE_WEIGHTS if weights is None else weights
+    with np.errstate(invalid="ignore"):
+        rowmean = np.nanmean(Y, axis=1)
+    heads = {"mean": fit_cell(X, rowmean, params=params, weight_active=1.0)}
+    for i, c in enumerate(CELLS):
+        heads[c] = fit_cell(X, Y[:, i] - rowmean, params=params,
+                            weight_active=weights[c])
+    return heads
+
+
+def predict_multitask(heads, X) -> np.ndarray:
+    """(n, 3) predicted log2 from the mean/delta heads: mean_hat + delta_hat."""
+    m = predict_cell(heads["mean"], X)
+    return np.column_stack([m + predict_cell(heads[c], X) for c in CELLS])
+
+
+def fit_blend(X, Y, params=None, weights=None) -> dict:
+    """Both sets of heads, as one bundle for `predict_blend`."""
+    weights = ACTIVE_WEIGHTS if weights is None else weights
+    base = {c: fit_cell(X, Y[:, i], params=params, weight_active=weights[c])
+            for i, c in enumerate(CELLS)}
+    return {"base": base, "mt": fit_multitask(X, Y, params=params, weights=weights)}
+
+
+def predict_blend(bundle, X, beta: float = BETA) -> np.ndarray:
+    """Blend the two sets of heads in log2 space with one shared weight."""
+    return beta * predict_all(bundle["base"], X) + (1.0 - beta) * predict_multitask(
+        bundle["mt"], X)
+
+
 def calibrate(z: np.ndarray, Y: np.ndarray, local_s3_correction: bool = True):
     """Fit the shared slope `a` and per-cell offsets `b` that maximise block 3.
 

@@ -28,7 +28,8 @@ def predict(in_csv, out_csv, model_path=None):
     if list(X.columns) != bundle["columns"]:
         raise ValueError("feature columns differ from the ones the model was trained on")
 
-    z = models.predict_all(bundle["models"], X.to_numpy(np.float32))
+    z = models.predict_blend(bundle["models"], X.to_numpy(np.float32),
+                             beta=bundle.get("beta", models.BETA))
     a, b = bundle["cal"]
     sub = submission.to_submission(d.guid, d.sequence, models.apply_calibration(z, a, b))
     submission.validate(sub).to_csv(out_csv, index=False)
