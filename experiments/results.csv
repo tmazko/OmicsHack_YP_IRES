@@ -21,3 +21,7 @@ date,who,branch,feature_set,model,S1,S2,S3,S4,total
 2026-12-19,tanya,beta-sweep-0.6,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.6",13.95,6.71,1.12,16.86,38.64
 2026-12-19,tanya,beta-sweep-0.7,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.7",13.95,6.77,1.14,16.8,38.66
 2026-12-19,tanya,beta-sweep-0.8,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.8",13.91,6.83,1.15,16.74,38.63
+2026-12-19,tanya,ens-lgb+xgb+mt,kmer+positional+structure,"lgb+xgb+multitask, log2 mean",13.97,6.8,1.14,16.83,38.73
+2026-12-19,tanya,ens-lgb+xgb,kmer+positional+structure,"lgb+xgb, log2 mean",13.85,6.98,1.16,16.6,38.58
+2026-12-19,tanya,fam-xgb,kmer+positional+structure,"xgboost alone 5/8/1 seeds=0,1,2",13.76,6.85,1.12,16.39,38.11
+2026-12-19,tanya,fam-cat,kmer+positional+structure,"catboost alone 5/8/1 seeds=0,1,2",12.94,6.34,1.01,15.62,35.92
