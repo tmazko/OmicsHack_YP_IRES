@@ -168,7 +168,18 @@ hepatocytes, where +0.138 is the one place it might add anything.
 
 Measured end to end through `src/scoring.score()` on the committed folds:
 
-<!--SCORE-->
+| feature sets | S1 | S2 | S3 | S4 | **total** |
+|---|---|---|---|---|---|
+| kmer + positional + structure | 13.87 | 7.14 | 1.22 | 16.92 | **39.15** |
+| **+ external** | 13.78 | 7.26 | 1.24 | 16.91 | **39.19** |
+
+**+0.04.** Our threshold for a single comparison is 0.3, and this is an eighth
+of it. The column is not used by the submitted model.
+
+The breakdown is the diagnostic coming true: block 2 gains a little
+(7.14 → 7.26) and block 1 gives back about as much (13.87 → 13.78). Nothing
+moves in block 4. The external score is not adding a new view of the problem;
+it is re-weighting one we already have.
 
 ---
 
