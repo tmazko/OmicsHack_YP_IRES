@@ -24,7 +24,7 @@ Then everywhere else:
 
 import pandas as pd
 
-from . import embeddings, kmer, positional, structure
+from . import embeddings, external, kmer, positional, structure
 
 #: name -> add(df) -> DataFrame. One line per feature module, nothing else.
 FEATURE_SETS = {
@@ -32,6 +32,7 @@ FEATURE_SETS = {
     "positional": positional.add,
     "structure": structure.add,
     "plm": embeddings.add,
+    "external": external.add,
 }
 
 
