@@ -14,3 +14,10 @@ date,who,branch,feature_set,model,S1,S2,S3,S4,total
 2026-12-19,tanya,best-3seed,kmer+positional+structure,"lgbm-per-cell w=5/8/1 seeds=0,1,2",13.85,6.93,1.16,16.57,38.51
 2026-12-19,tanya,delta-heads-beta0.0,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.0",13.71,5.91,0.92,16.99,37.53
 2026-12-19,tanya,delta-heads-beta0.6,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.6",13.99,6.7,1.13,16.86,38.68
+2026-12-19,tanya,beta-sweep-0.0,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.0",13.62,5.99,0.91,16.93,37.46
+2026-12-19,tanya,beta-sweep-0.2,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.2",13.79,6.24,1.0,16.96,37.99
+2026-12-19,tanya,beta-sweep-0.4,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.4",13.91,6.5,1.07,16.93,38.42
+2026-12-19,tanya,beta-sweep-0.5,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.5",13.94,6.6,1.1,16.9,38.55
+2026-12-19,tanya,beta-sweep-0.6,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.6",13.95,6.71,1.12,16.86,38.64
+2026-12-19,tanya,beta-sweep-0.7,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.7",13.95,6.77,1.14,16.8,38.66
+2026-12-19,tanya,beta-sweep-0.8,kmer+positional+structure,"lgbm 5/8/1 seeds=0,1,2 + mean/delta heads, beta=0.8",13.91,6.83,1.15,16.74,38.63
