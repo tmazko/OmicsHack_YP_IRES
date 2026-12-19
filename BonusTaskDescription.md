@@ -21,3 +21,12 @@ apply to a single-cell-type model: IRES prediction accuracy, activity rank, and 
 magnitude, up to 3 extra points each — up to 9 bonus points in total.
 
 The bonus task is optional and does not replace the main problem.
+
+## Tip for participants
+
+If you do not manage to build a specialized model that performs better than your general one,
+you lose nothing. In that case the hepatocyte predictions from your main-task submission (the
+`rel_hepa` column of your general model) will be used to score the bonus points instead.
+
+Attempting the bonus therefore carries no risk: submit the specialized model if it helps, and
+fall back on your main-task hepatocyte predictions if it does not.
