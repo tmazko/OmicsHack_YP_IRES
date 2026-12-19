@@ -7,7 +7,8 @@
 # same way everywhere, including on Colab, where conda is not used:
 #
 #     !pip install -q numpy==2.4.6 pandas==3.1.2 scipy==1.17.1 \
-#                     scikit-learn==1.9.1 lightgbm==4.7.0 joblib==1.6.0
+#                     scikit-learn==1.9.1 lightgbm==4.7.0 joblib==1.6.0 \
+#                     ViennaRNA==2.8.0 pyarrow==26.0.1
 #
 # The fixed seed lives in src/models.py (SEED = 0) and src/cv.py (SEED = 0).
 name: ires
@@ -24,6 +25,10 @@ dependencies:
       - lightgbm==4.7.0
       - joblib==1.6.0
       - threadpoolctl==3.8.0
+      # src/features/structure.py: imports RNA, caches to parquet.
+      # Without these the "structure" feature set cannot be built at all.
+      - ViennaRNA==2.8.0
+      - pyarrow==26.0.1
       # notebooks
       - jupyterlab
       - matplotlib

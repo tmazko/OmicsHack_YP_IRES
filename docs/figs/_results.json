@@ -1,0 +1,557 @@
+{
+ "log": [
+  "n = 1686, families = 63",
+  "pyr_tract_len      {'mean': 10.2, '50%': 9.0, 'max': 46.0}",
+  "acc_track          {'mean': 7.63, '50%': 7.3, 'max': 42.15}",
+  "mean accessibility 0.724",
+  "\n--- Fig 1: медіани log2 по бінах ---",
+  "\npyr_tract_len quantile=False  bins: ['0–7', '8–9', '10–11', '12–13', '14–15', '16–19', '20+']",
+  "  n per bin: [297, 551, 386, 246, 107, 68, 31]",
+  "  mtubes  -6.00 -5.21 -4.41 -3.67 -3.61 -3.95 -5.11",
+  "  tcell   -5.07 -4.71 -3.92 -3.58 -3.35 -3.82 -4.49",
+  "  hepa    +0.25 +0.11 +0.11 +0.08 +0.25 +0.01 +0.40",
+  "\npyr_tract_len quantile=True  bins: ['4–7', '7–8', '8–9', '9–10', '10–11', '11–13', '13–46']",
+  "  n per bin: [297, 213, 338, 211, 175, 246, 206]",
+  "  mtubes  -6.00 -6.00 -4.93 -4.47 -3.84 -3.67 -3.89",
+  "  tcell   -5.07 -4.85 -4.46 -3.93 -3.87 -3.58 -3.79",
+  "  hepa    +0.25 +0.20 +0.03 +0.17 +0.02 +0.08 +0.23",
+  "\nacc_track quantile=True  bins: ['0–4', '4–5', '5–7', '7–8', '8–9', '9–11', '11–42']",
+  "  n per bin: [241, 241, 241, 240, 241, 241, 241]",
+  "  mtubes  -5.93 -6.02 -6.04 -4.98 -3.78 -1.58 -2.87",
+  "  tcell   -4.99 -5.07 -4.77 -4.46 -3.66 -0.55 -3.11",
+  "  hepa    +0.21 +0.25 +0.29 +0.05 +0.00 -0.05 +0.20",
+  "\n--- Spearman, увесь набір ---",
+  "                feature subset    n  mtubes_all  mtubes_act  mtubes_nact  tcell_all  tcell_act  tcell_nact  hepa_all  hepa_act  hepa_nact\n          pyr_tract_len    all 1686       0.292       0.130          207      0.320     -0.039         300    -0.013     0.020        895\n              acc_track    all 1686       0.379       0.163          207      0.416     -0.025         300    -0.063     0.013        895\npyr_tract_accessibility    all 1686       0.347       0.067          207      0.389      0.067         300    -0.100    -0.001        895",
+  "\n--- Контроль родини: Picornaviridae n=706, решта n=980 ---",
+  "\n[Picornaviridae]  π: {'mtubes': 0.289, 'tcell': 0.421, 'hepa': 0.36}",
+  "      feature         subset   n  mtubes_all  mtubes_act  mtubes_nact  tcell_all  tcell_act  tcell_nact  hepa_all  hepa_act  hepa_nact\npyr_tract_len Picornaviridae 706       0.128       0.143          204      0.085     -0.033         297     0.142      0.21        254\n    acc_track Picornaviridae 706       0.235       0.180          204      0.230     -0.017         297     0.033      0.14        254",
+  "\n[поза Picornaviridae]  π: {'mtubes': 0.003, 'tcell': 0.003, 'hepa': 0.654}",
+  "      feature              subset   n  mtubes_all mtubes_act  mtubes_nact  tcell_all tcell_act  tcell_nact  hepa_all  hepa_act  hepa_nact\npyr_tract_len поза Picornaviridae 980      -0.068       None            3      0.029      None           3     0.017    -0.065        641\n    acc_track поза Picornaviridae 980      -0.110       None            3      0.036      None           3     0.051    -0.045        641",
+  "\n--- Fig 2: медіани по бінах, по родинах ---",
+  "\n[Picornaviridae] pyr_tract_len  bins ['6–9', '9–10', '10–11', '11–12', '12–14', '14–29']  (n per bin: [226, 106, 98, 86, 108, 82])",
+  "  mtubes  -2.80 -0.69 -0.88 -1.01 -0.84 -1.92",
+  "  tcell   -1.64 +0.20 +0.20 -0.04 -0.58 -1.43",
+  "  hepa    -0.31 -0.15 -0.35 -0.28 +0.30 -0.07",
+  "\n[Picornaviridae] acc_track  bins ['2–6', '6–8', '8–9', '9–10', '10–11', '11–12', '12–28']  (n per bin: [101, 101, 101, 100, 101, 101, 101])",
+  "  mtubes  -4.40 -2.21 -1.19 -0.57 -0.89 -0.12 -1.62",
+  "  tcell   -4.30 -0.61 -0.07 +0.34 +0.04 +0.27 -0.89",
+  "  hepa    -0.08 -0.25 -0.40 -0.18 -0.37 +0.21 -0.21",
+  "\n[non-Picorna] pyr_tract_len  bins ['4–7', '7–8', '8–9', '9–10', '10–12', '12–46']  (n per bin: [262, 188, 172, 105, 141, 112])",
+  "  mtubes  -6.41 -6.10 -6.45 -6.45 -6.05 -6.43",
+  "  tcell   -5.10 -5.05 -5.07 -5.18 -4.81 -4.74",
+  "  hepa    +0.32 +0.26 +0.28 +0.47 +0.33 +0.27",
+  "\n[non-Picorna] acc_track  bins ['0–3', '3–4', '4–5', '5–6', '6–7', '7–9', '9–42']  (n per bin: [140, 140, 140, 140, 140, 140, 140])",
+  "  mtubes  -5.48 -6.40 -6.42 -6.43 -6.42 -6.44 -6.44",
+  "  tcell   -4.79 -5.15 -5.07 -5.10 -4.79 -5.12 -5.12",
+  "  hepa    +0.15 +0.34 +0.24 +0.42 +0.31 +0.36 +0.34",
+  "\n--- Тест звуженого діапазону ---",
+  "             n  sd_all  iqr_all  n_act  sd_act  iqr_act  range_act\nmtubes  1686.0   2.714    4.195  207.0   0.663    0.834      3.041\ntcell   1686.0   2.811    3.911  300.0   0.769    1.118      3.744\nhepa    1598.0   1.101    1.192  895.0   0.435    0.604      3.652",
+  "\n(a) тільки активні в кожному типі:",
+  "  cell       feature  n_act    rho      p\nmtubes pyr_tract_len    207  0.130 0.0614\nmtubes     acc_track    207  0.163 0.0186\n tcell pyr_tract_len    300 -0.039 0.5033\n tcell     acc_track    300 -0.025 0.6713\n  hepa pyr_tract_len    895  0.020 0.5578\n  hepa     acc_track    895  0.013 0.6997",
+  "\n(b) монотонне перемапування mtubes -> форма розподілу hepa:",
+  "    sd до 2.713 -> після 1.095;  rho(трек) до +0.292 -> після +0.292",
+  "\n(c) обмеження діапазону підвибіркою (центральне вікно заданої ширини):",
+  "  cell  window_w    n    sd  rho_len  rho_acc\nmtubes       1.0  306 0.253    0.093    0.128\nmtubes       1.5  420 0.379   -0.128   -0.119\nmtubes       2.0  500 0.504   -0.098   -0.051\nmtubes       3.0  788 0.864    0.088    0.060\nmtubes       4.0  966 1.032    0.145    0.111\nmtubes       6.0 1277 1.383    0.101    0.105\nmtubes     100.0 1686 2.714    0.292    0.379\n tcell       1.0  364 0.195    0.186    0.202\n tcell       1.5  726 0.452   -0.041   -0.026\n tcell       2.0  776 0.490    0.040    0.037\n tcell       3.0  884 0.642   -0.003   -0.002\n tcell       4.0  952 0.800    0.060    0.048\n tcell       6.0 1188 1.243    0.166    0.164\n tcell     100.0 1686 2.811    0.320    0.416\n  hepa       1.0  706 0.286   -0.067   -0.082\n  hepa       1.5  981 0.403   -0.037   -0.064\n  hepa       2.0 1190 0.506   -0.054   -0.067\n  hepa       3.0 1407 0.682   -0.015   -0.040\n  hepa       4.0 1489 0.775    0.016   -0.006\n  hepa       6.0 1553 0.898    0.006   -0.028\n  hepa     100.0 1598 1.101   -0.013   -0.063",
+  "    mtubes  max=+3.04  частка в межах 1.0 від max: 0.009  частка >0: 0.123",
+  "    tcell   max=+3.74  частка в межах 1.0 від max: 0.004  частка >0: 0.178",
+  "    hepa    max=+3.65  частка в межах 1.0 від max: 0.002  частка >0: 0.560"
+ ],
+ "curves": {
+  "pyr_tract_len_q0": {
+   "ticks": [
+    "0–7",
+    "8–9",
+    "10–11",
+    "12–13",
+    "14–15",
+    "16–19",
+    "20+"
+   ],
+   "n": [
+    297,
+    551,
+    386,
+    246,
+    107,
+    68,
+    31
+   ],
+   "mtubes": [
+    -6.004,
+    -5.213,
+    -4.414,
+    -3.675,
+    -3.608,
+    -3.947,
+    -5.106
+   ],
+   "tcell": [
+    -5.069,
+    -4.712,
+    -3.915,
+    -3.576,
+    -3.348,
+    -3.823,
+    -4.486
+   ],
+   "hepa": [
+    0.247,
+    0.113,
+    0.106,
+    0.075,
+    0.251,
+    0.013,
+    0.403
+   ]
+  },
+  "pyr_tract_len_q1": {
+   "ticks": [
+    "4–7",
+    "7–8",
+    "8–9",
+    "9–10",
+    "10–11",
+    "11–13",
+    "13–46"
+   ],
+   "n": [
+    297,
+    213,
+    338,
+    211,
+    175,
+    246,
+    206
+   ],
+   "mtubes": [
+    -6.004,
+    -5.995,
+    -4.932,
+    -4.473,
+    -3.844,
+    -3.675,
+    -3.886
+   ],
+   "tcell": [
+    -5.069,
+    -4.847,
+    -4.456,
+    -3.928,
+    -3.869,
+    -3.576,
+    -3.79
+   ],
+   "hepa": [
+    0.247,
+    0.201,
+    0.034,
+    0.171,
+    0.017,
+    0.075,
+    0.232
+   ]
+  },
+  "acc_track_q1": {
+   "ticks": [
+    "0–4",
+    "4–5",
+    "5–7",
+    "7–8",
+    "8–9",
+    "9–11",
+    "11–42"
+   ],
+   "n": [
+    241,
+    241,
+    241,
+    240,
+    241,
+    241,
+    241
+   ],
+   "mtubes": [
+    -5.927,
+    -6.02,
+    -6.043,
+    -4.978,
+    -3.775,
+    -1.578,
+    -2.865
+   ],
+   "tcell": [
+    -4.987,
+    -5.069,
+    -4.768,
+    -4.456,
+    -3.655,
+    -0.547,
+    -3.107
+   ],
+   "hepa": [
+    0.205,
+    0.254,
+    0.29,
+    0.051,
+    0.0,
+    -0.049,
+    0.199
+   ]
+  }
+ },
+ "rho_all": [
+  {
+   "feature": "pyr_tract_len",
+   "subset": "all",
+   "n": 1686,
+   "mtubes_all": 0.292,
+   "mtubes_act": 0.13,
+   "mtubes_nact": 207,
+   "tcell_all": 0.32,
+   "tcell_act": -0.039,
+   "tcell_nact": 300,
+   "hepa_all": -0.013,
+   "hepa_act": 0.02,
+   "hepa_nact": 895
+  },
+  {
+   "feature": "acc_track",
+   "subset": "all",
+   "n": 1686,
+   "mtubes_all": 0.379,
+   "mtubes_act": 0.163,
+   "mtubes_nact": 207,
+   "tcell_all": 0.416,
+   "tcell_act": -0.025,
+   "tcell_nact": 300,
+   "hepa_all": -0.063,
+   "hepa_act": 0.013,
+   "hepa_nact": 895
+  },
+  {
+   "feature": "pyr_tract_accessibility",
+   "subset": "all",
+   "n": 1686,
+   "mtubes_all": 0.347,
+   "mtubes_act": 0.067,
+   "mtubes_nact": 207,
+   "tcell_all": 0.389,
+   "tcell_act": 0.067,
+   "tcell_nact": 300,
+   "hepa_all": -0.1,
+   "hepa_act": -0.001,
+   "hepa_nact": 895
+  }
+ ],
+ "rho_family": {
+  "Picornaviridae": [
+   {
+    "feature": "pyr_tract_len",
+    "subset": "Picornaviridae",
+    "n": 706,
+    "mtubes_all": 0.128,
+    "mtubes_act": 0.143,
+    "mtubes_nact": 204,
+    "tcell_all": 0.085,
+    "tcell_act": -0.033,
+    "tcell_nact": 297,
+    "hepa_all": 0.142,
+    "hepa_act": 0.21,
+    "hepa_nact": 254
+   },
+   {
+    "feature": "acc_track",
+    "subset": "Picornaviridae",
+    "n": 706,
+    "mtubes_all": 0.235,
+    "mtubes_act": 0.18,
+    "mtubes_nact": 204,
+    "tcell_all": 0.23,
+    "tcell_act": -0.017,
+    "tcell_nact": 297,
+    "hepa_all": 0.033,
+    "hepa_act": 0.14,
+    "hepa_nact": 254
+   }
+  ],
+  "поза Picornaviridae": [
+   {
+    "feature": "pyr_tract_len",
+    "subset": "поза Picornaviridae",
+    "n": 980,
+    "mtubes_all": -0.068,
+    "mtubes_act": null,
+    "mtubes_nact": 3,
+    "tcell_all": 0.029,
+    "tcell_act": null,
+    "tcell_nact": 3,
+    "hepa_all": 0.017,
+    "hepa_act": -0.065,
+    "hepa_nact": 641
+   },
+   {
+    "feature": "acc_track",
+    "subset": "поза Picornaviridae",
+    "n": 980,
+    "mtubes_all": -0.11,
+    "mtubes_act": null,
+    "mtubes_nact": 3,
+    "tcell_all": 0.036,
+    "tcell_act": null,
+    "tcell_nact": 3,
+    "hepa_all": 0.051,
+    "hepa_act": -0.045,
+    "hepa_nact": 641
+   }
+  ]
+ },
+ "spread": {
+  "mtubes": {
+   "n": 1686,
+   "sd_all": 2.714,
+   "iqr_all": 4.195,
+   "n_act": 207,
+   "sd_act": 0.663,
+   "iqr_act": 0.834,
+   "range_act": 3.041
+  },
+  "tcell": {
+   "n": 1686,
+   "sd_all": 2.811,
+   "iqr_all": 3.911,
+   "n_act": 300,
+   "sd_act": 0.769,
+   "iqr_act": 1.118,
+   "range_act": 3.744
+  },
+  "hepa": {
+   "n": 1598,
+   "sd_all": 1.101,
+   "iqr_all": 1.192,
+   "n_act": 895,
+   "sd_act": 0.435,
+   "iqr_act": 0.604,
+   "range_act": 3.652
+  }
+ },
+ "rho_actives": [
+  {
+   "cell": "mtubes",
+   "feature": "pyr_tract_len",
+   "n_act": 207,
+   "rho": 0.13,
+   "p": 0.0614
+  },
+  {
+   "cell": "mtubes",
+   "feature": "acc_track",
+   "n_act": 207,
+   "rho": 0.163,
+   "p": 0.0186
+  },
+  {
+   "cell": "tcell",
+   "feature": "pyr_tract_len",
+   "n_act": 300,
+   "rho": -0.039,
+   "p": 0.5033
+  },
+  {
+   "cell": "tcell",
+   "feature": "acc_track",
+   "n_act": 300,
+   "rho": -0.025,
+   "p": 0.6713
+  },
+  {
+   "cell": "hepa",
+   "feature": "pyr_tract_len",
+   "n_act": 895,
+   "rho": 0.02,
+   "p": 0.5578
+  },
+  {
+   "cell": "hepa",
+   "feature": "acc_track",
+   "n_act": 895,
+   "rho": 0.013,
+   "p": 0.6997
+  }
+ ],
+ "remap": {
+  "sd_before": 2.713,
+  "sd_after": 1.095,
+  "rho_before": 0.292,
+  "rho_after": 0.292
+ },
+ "range_restriction": [
+  {
+   "cell": "mtubes",
+   "window_w": 1.0,
+   "n": 306,
+   "sd": 0.253,
+   "rho_len": 0.093,
+   "rho_acc": 0.128
+  },
+  {
+   "cell": "mtubes",
+   "window_w": 1.5,
+   "n": 420,
+   "sd": 0.379,
+   "rho_len": -0.128,
+   "rho_acc": -0.119
+  },
+  {
+   "cell": "mtubes",
+   "window_w": 2.0,
+   "n": 500,
+   "sd": 0.504,
+   "rho_len": -0.098,
+   "rho_acc": -0.051
+  },
+  {
+   "cell": "mtubes",
+   "window_w": 3.0,
+   "n": 788,
+   "sd": 0.864,
+   "rho_len": 0.088,
+   "rho_acc": 0.06
+  },
+  {
+   "cell": "mtubes",
+   "window_w": 4.0,
+   "n": 966,
+   "sd": 1.032,
+   "rho_len": 0.145,
+   "rho_acc": 0.111
+  },
+  {
+   "cell": "mtubes",
+   "window_w": 6.0,
+   "n": 1277,
+   "sd": 1.383,
+   "rho_len": 0.101,
+   "rho_acc": 0.105
+  },
+  {
+   "cell": "mtubes",
+   "window_w": 100.0,
+   "n": 1686,
+   "sd": 2.714,
+   "rho_len": 0.292,
+   "rho_acc": 0.379
+  },
+  {
+   "cell": "tcell",
+   "window_w": 1.0,
+   "n": 364,
+   "sd": 0.195,
+   "rho_len": 0.186,
+   "rho_acc": 0.202
+  },
+  {
+   "cell": "tcell",
+   "window_w": 1.5,
+   "n": 726,
+   "sd": 0.452,
+   "rho_len": -0.041,
+   "rho_acc": -0.026
+  },
+  {
+   "cell": "tcell",
+   "window_w": 2.0,
+   "n": 776,
+   "sd": 0.49,
+   "rho_len": 0.04,
+   "rho_acc": 0.037
+  },
+  {
+   "cell": "tcell",
+   "window_w": 3.0,
+   "n": 884,
+   "sd": 0.642,
+   "rho_len": -0.003,
+   "rho_acc": -0.002
+  },
+  {
+   "cell": "tcell",
+   "window_w": 4.0,
+   "n": 952,
+   "sd": 0.8,
+   "rho_len": 0.06,
+   "rho_acc": 0.048
+  },
+  {
+   "cell": "tcell",
+   "window_w": 6.0,
+   "n": 1188,
+   "sd": 1.243,
+   "rho_len": 0.166,
+   "rho_acc": 0.164
+  },
+  {
+   "cell": "tcell",
+   "window_w": 100.0,
+   "n": 1686,
+   "sd": 2.811,
+   "rho_len": 0.32,
+   "rho_acc": 0.416
+  },
+  {
+   "cell": "hepa",
+   "window_w": 1.0,
+   "n": 706,
+   "sd": 0.286,
+   "rho_len": -0.067,
+   "rho_acc": -0.082
+  },
+  {
+   "cell": "hepa",
+   "window_w": 1.5,
+   "n": 981,
+   "sd": 0.403,
+   "rho_len": -0.037,
+   "rho_acc": -0.064
+  },
+  {
+   "cell": "hepa",
+   "window_w": 2.0,
+   "n": 1190,
+   "sd": 0.506,
+   "rho_len": -0.054,
+   "rho_acc": -0.067
+  },
+  {
+   "cell": "hepa",
+   "window_w": 3.0,
+   "n": 1407,
+   "sd": 0.682,
+   "rho_len": -0.015,
+   "rho_acc": -0.04
+  },
+  {
+   "cell": "hepa",
+   "window_w": 4.0,
+   "n": 1489,
+   "sd": 0.775,
+   "rho_len": 0.016,
+   "rho_acc": -0.006
+  },
+  {
+   "cell": "hepa",
+   "window_w": 6.0,
+   "n": 1553,
+   "sd": 0.898,
+   "rho_len": 0.006,
+   "rho_acc": -0.028
+  },
+  {
+   "cell": "hepa",
+   "window_w": 100.0,
+   "n": 1598,
+   "sd": 1.101,
+   "rho_len": -0.013,
+   "rho_acc": -0.063
+  }
+ ]
+}
