@@ -4,3 +4,10 @@
 __pycache__/
 .ipynb_checkpoints/
 .venv/
+
+# model artefacts and intermediate arrays — never in git
+*.joblib
+*.npy
+*.pkl
+out.csv
+experiments/artifacts/

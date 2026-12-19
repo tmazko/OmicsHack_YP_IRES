@@ -1,0 +1,6 @@
+# The experiment log is append-only and written by four people in parallel.
+# merge=union keeps both sides' new lines instead of raising a conflict.
+experiments/results.csv merge=union
+
+# Notebooks are binary-ish JSON: never try to auto-merge them.
+*.ipynb -merge

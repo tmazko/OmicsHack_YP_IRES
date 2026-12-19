@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "colab-mcp": {
+      "type": "stdio",
+      "command": "colab-mcp",
+      "args": [],
+      "env": {}
+    }
+  }
+}
