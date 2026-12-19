@@ -24,11 +24,12 @@ Then everywhere else:
 
 import pandas as pd
 
-from . import kmer
+from . import kmer, positional
 
 #: name -> add(df) -> DataFrame. One line per feature module, nothing else.
 FEATURE_SETS = {
     "kmer": kmer.add,
+    "positional": positional.add,
 }
 
 
