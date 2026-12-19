@@ -24,14 +24,16 @@ RESULTS_COLUMNS = ["date", "who", "branch", "feature_set", "model",
                    "S1", "S2", "S3", "S4", "total"]
 
 
-def cross_validate(df, X, params=None):
+def cross_validate(df, X, params=None, weights=None):
     """Out-of-fold predicted log2, using the folds from experiments/folds.csv."""
+    weights = models.ACTIVE_WEIGHTS if weights is None else weights
     Y = data.targets(df)
     Xv = X.to_numpy(np.float32)
     oof = np.full_like(Y, np.nan)
     for tr, va in cv.split(df):
-        for ci in range(len(CELLS)):
-            model = models.fit_cell(Xv[tr], Y[tr, ci], params=params)
+        for ci, c in enumerate(CELLS):
+            model = models.fit_cell(Xv[tr], Y[tr, ci], params=params,
+                                    weight_active=weights[c])
             oof[va, ci] = model.predict(Xv[va])
     return oof, Y
 
@@ -49,12 +51,14 @@ def append_result(row: dict, path=None) -> None:
 
 
 def run(sets=("kmer",), name="baseline", model_name="lgbm-per-cell",
-        who=None, params=None, save=True, log=True):
+        who=None, params=None, save=True, log=True, weights=None):
+    weights = models.ACTIVE_WEIGHTS if weights is None else weights
     df = data.load_train()
     X = build(df, list(sets))
     print(f"{len(df)} rows, {X.shape[1]} features, sets={list(sets)}")
+    print(f"active weights: {weights}")
 
-    oof, Y = cross_validate(df, X, params=params)
+    oof, Y = cross_validate(df, X, params=params, weights=weights)
     a, b = models.calibrate(oof, Y)
     print(f"calibration: slope={a:.3f} offsets={np.round(b, 3).tolist()}")
 
@@ -64,7 +68,8 @@ def run(sets=("kmer",), name="baseline", model_name="lgbm-per-cell",
     print(scoring.format_report(r))
 
     if save:
-        fitted = {c: models.fit_cell(X.to_numpy(np.float32), Y[:, i], params=params)
+        fitted = {c: models.fit_cell(X.to_numpy(np.float32), Y[:, i], params=params,
+                                     weight_active=weights[c])
                   for i, c in enumerate(CELLS)}
         paths.ensure_dirs()
         joblib.dump({"models": fitted, "cal": (a, b), "sets": list(sets),

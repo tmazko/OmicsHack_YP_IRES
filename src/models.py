@@ -28,11 +28,37 @@ PARAMS = dict(n_estimators=600, learning_rate=0.04, num_leaves=31,
               min_child_samples=20, subsample=0.8, subsample_freq=1,
               colsample_bytree=0.4, verbose=-1, random_state=SEED, n_jobs=-1)
 
+#: Training weight given to the true actives of each cell type (inactives get 1).
+#:
+#: Blocks 2 and 3 are scored on true actives only, but an unweighted regression
+#: spends most of its capacity telling -6 from -7 among the inactives, which no
+#: block rewards. Upweighting the actives moves capacity to where the points
+#: are, while the model still sees the inactives, which blocks 1 and 4 need.
+#:
+#: The weights differ per cell type because the gain tracks how rare the actives
+#: are. Measured on the committed folds with kmer+positional+structure, a global
+#: weight sweep gives 36.64 (w=1), 36.75 (2), 37.19 (3), 37.89 (5), 37.78 (8):
+#: monotone up to about 5, then flat. Broken down, the gain is tcell's — its
+#: Spearman among actives goes 0.330 -> 0.435 — with some for mtubes and none
+#: for hepa, whose actives are already 56 % of the set. Weighting hepa actually
+#: costs it: AUPRC 0.875 -> 0.866 at w=5, back to 0.875 at w=1. So hepa stays
+#: unweighted, which also protects the bonus task, scored on hepa alone.
+#:
+#: A per-cell *weight* is safe in a way a per-cell calibration slope is not: it
+#: changes what each head is fitted on, and does not reorder block 4's deltas.
+ACTIVE_WEIGHTS = {"mtubes": 5.0, "tcell": 8.0, "hepa": 1.0}
 
-def fit_cell(X, y, params=None):
-    """Fit one regressor on the rows where this cell type was measured."""
+
+def fit_cell(X, y, params=None, weight_active: float = 1.0):
+    """Fit one regressor on the rows where this cell type was measured.
+
+    `weight_active` is the sample weight given to rows with log2 > 0; the rest
+    get 1.0. Pass `ACTIVE_WEIGHTS[cell]`.
+    """
     m = np.isfinite(y)
-    return lgb.LGBMRegressor(**(params or PARAMS)).fit(X[m], y[m])
+    Xm, ym = X[m], y[m]
+    sw = np.where(ym > 0, weight_active, 1.0) if weight_active != 1.0 else None
+    return lgb.LGBMRegressor(**(params or PARAMS)).fit(Xm, ym, sample_weight=sw)
 
 
 def predict_all(models, X) -> np.ndarray:
