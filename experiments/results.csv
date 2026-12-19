@@ -2,3 +2,7 @@ date,who,branch,feature_set,model,S1,S2,S3,S4,total
 2026-12-19,tanya,baseline,kmer,lgbm-per-cell,13.21,5.99,0.93,16.16,36.29
 2026-12-19,tanya,positional-only,positional,lgbm-per-cell,12.81,5.05,0.66,15.1,33.62
 2026-12-19,tanya,kmer+positional,kmer+positional,lgbm-per-cell,13.29,5.99,0.83,16.17,36.28
+2026-12-19,tanya,positional,positional,lgbm-per-cell,12.81,5.05,0.66,15.1,33.62
+2026-12-19,tanya,structure,structure,lgbm-per-cell,10.45,3.48,0.29,12.4,26.62
+2026-12-19,tanya,kmer+structure,kmer+structure,lgbm-per-cell,13.38,6.04,0.88,16.15,36.44
+2026-12-19,tanya,kmer+positional+structure,kmer+positional+structure,lgbm-per-cell,13.38,6.14,0.85,16.27,36.64
