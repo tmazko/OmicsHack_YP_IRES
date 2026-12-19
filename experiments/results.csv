@@ -11,3 +11,4 @@ date,who,branch,feature_set,model,S1,S2,S3,S4,total
 2026-12-19,tanya,active-weight-5,kmer+positional+structure,lgbm-per-cell w_act=5,13.81,6.67,1.09,16.31,37.89
 2026-12-19,tanya,active-weight-8,kmer+positional+structure,lgbm-per-cell w_act=8,13.61,6.88,1.08,16.22,37.78
 2026-12-19,tanya,best-weighted,kmer+positional+structure,lgbm-per-cell w_act=5/8/1,13.8,6.74,1.11,16.34,37.99
+2026-12-19,tanya,best-3seed,kmer+positional+structure,"lgbm-per-cell w=5/8/1 seeds=0,1,2",13.85,6.93,1.16,16.57,38.51

@@ -49,21 +49,46 @@ PARAMS = dict(n_estimators=600, learning_rate=0.04, num_leaves=31,
 ACTIVE_WEIGHTS = {"mtubes": 5.0, "tcell": 8.0, "hepa": 1.0}
 
 
-def fit_cell(X, y, params=None, weight_active: float = 1.0):
-    """Fit one regressor on the rows where this cell type was measured.
+#: Random seeds averaged over. Each head is an ensemble of these, differing
+#: only by `random_state`; their predictions are averaged.
+#:
+#: This is variance reduction, not new signal, and it is worth more than any
+#: feature set we added. On the committed folds with kmer+positional+structure
+#: and the weights above: 37.99 with one seed, 38.51 with three — and every
+#: block rises at once (S1 13.80->13.85, S2 6.74->6.93, S3 1.11->1.16,
+#: S4 16.34->16.57), which is the signature of noise being averaged out rather
+#: than of anything being learned. Idea from Mariana's notebook.
+#:
+#: Cost is linear: three seeds, three times the training time.
+SEEDS = (0, 1, 2)
 
-    `weight_active` is the sample weight given to rows with log2 > 0; the rest
-    get 1.0. Pass `ACTIVE_WEIGHTS[cell]`.
+
+def fit_cell(X, y, params=None, weight_active: float = 1.0, seeds=None):
+    """Fit one head on the rows where this cell type was measured.
+
+    Returns a *list* of fitted regressors, one per seed; use `predict_cell` to
+    average them. `weight_active` is the sample weight for rows with log2 > 0;
+    the rest get 1.0. Pass `ACTIVE_WEIGHTS[cell]`.
     """
+    seeds = SEEDS if seeds is None else seeds
     m = np.isfinite(y)
     Xm, ym = X[m], y[m]
     sw = np.where(ym > 0, weight_active, 1.0) if weight_active != 1.0 else None
-    return lgb.LGBMRegressor(**(params or PARAMS)).fit(Xm, ym, sample_weight=sw)
+    base = params or PARAMS
+    return [lgb.LGBMRegressor(**{**base, "random_state": s}).fit(Xm, ym, sample_weight=sw)
+            for s in seeds]
+
+
+def predict_cell(head, X) -> np.ndarray:
+    """Average the seed ensemble of one head. Accepts a bare model too."""
+    if not isinstance(head, (list, tuple)):
+        return head.predict(X)
+    return np.mean([m.predict(X) for m in head], axis=0)
 
 
 def predict_all(models, X) -> np.ndarray:
     """(n, 3) matrix of predicted log2 activity, column order = CELLS."""
-    return np.column_stack([models[c].predict(X) for c in CELLS])
+    return np.column_stack([predict_cell(models[c], X) for c in CELLS])
 
 
 def calibrate(z: np.ndarray, Y: np.ndarray, local_s3_correction: bool = True):

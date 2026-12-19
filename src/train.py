@@ -32,9 +32,9 @@ def cross_validate(df, X, params=None, weights=None):
     oof = np.full_like(Y, np.nan)
     for tr, va in cv.split(df):
         for ci, c in enumerate(CELLS):
-            model = models.fit_cell(Xv[tr], Y[tr, ci], params=params,
-                                    weight_active=weights[c])
-            oof[va, ci] = model.predict(Xv[va])
+            head = models.fit_cell(Xv[tr], Y[tr, ci], params=params,
+                                   weight_active=weights[c])
+            oof[va, ci] = models.predict_cell(head, Xv[va])
     return oof, Y
 
 
