@@ -12,7 +12,7 @@ PV IRES reference variant**, at a scale usable for metagenomic screening.
 src/              the pipeline — data, folds, features, models, scoring, inference
 notebooks/        one per author; thin wrappers over src/
 experiments/      folds.csv (the committed CV split) and results.csv (the run log)
-docs/             write-ups
+docs/             write-ups (see below)
 CLAUDE.md         task, scoring, traps and team conventions — read this first
 
 Task/        Winter Omics Hackathon — IRES for circRNA CellTypes-UpdatedScoring.docx
@@ -23,6 +23,18 @@ Submission/  submission_template.csv             empty submission template
 Extension datasets/
   extension_rnaseq/                              bulk RNA-seq profiles of the three cell types
 ```
+
+### Write-ups
+
+| document | what it holds |
+|---|---|
+| [docs/RESULTS.md](docs/RESULTS.md) | **start here** — result, what worked, what did not, limitations, open items (UA) |
+| [docs/warmup.md](docs/warmup.md) | the warm-up: external IRES set from Rfam, negative-set design, what it scored |
+| [docs/findings.md](docs/findings.md) | EDA write-up for the biologist: ITAF profiles, correlations, open questions (UA) |
+| [docs/exp_ppt.md](docs/exp_ppt.md) | poly-pyrimidine tract: accessibility, family confound, Simpson's paradox (UA) |
+| [docs/session_log.md](docs/session_log.md) | chronological log of every run and decision (UA) |
+| [docs/plan_score_improvement.md](docs/plan_score_improvement.md) | measured comparison of model families and architectures (UA) |
+| [Submission/HOW_TO_REPRODUCE.md](Submission/HOW_TO_REPRODUCE.md) | exact commands, timings and determinism checklist |
 
 ## Data
 
@@ -113,7 +125,25 @@ representation, then a single global recalibration.
    how rare the actives are — hepatocytes, already 56 % active, gain nothing and
    lose AUPRC when weighted, so they stay at 1.
 
-3. **Affine recalibration** (`src/models.calibrate`). Blocks 1, 2 and 4 are rank
+3. **A second set of heads, on the contrast between cell types**
+   (`src/models.fit_multitask`). Each head above is fitted on one cell type
+   alone, so nothing in them is fitted on the *difference* between cell types —
+   which is exactly what block 4 scores. One head learns the row mean of `log2`
+   and three learn the deviation from it. The two sets are blended in log2
+   space with a single shared weight, `models.BETA = 0.7`; a per-cell weight
+   would be a per-cell slope and would reorder block 4. Worth +0.15, adopted on
+   the shape of the whole beta curve rather than on one comparison.
+
+4. **A linear stacker over both sets** (`src/models.fit_stacker`). One
+   least-squares model per cell type over the six out-of-fold columns, so each
+   cell type learns its own mix *and* how much to borrow from the other two,
+   instead of one shared `BETA` deciding for all three. Mixed back in with
+   `models.STACK_LAM = 0.6`. Worth +0.49 — the only change where blocks 2 and 4
+   rose together. `W` is fitted on out-of-fold predictions and refitted inside
+   every fold when scoring, so no fold's labels reach the `W` that scores it;
+   refitting `W` on shuffled labels collapses the total to 36.37.
+
+5. **Affine recalibration** (`src/models.calibrate`). Blocks 1, 2 and 4 are rank
    based, so one shared positive slope with per-cell offsets leaves all three
    untouched — including block 4, where the pair difference maps to
    `a·Δ + const`, monotone in `Δ`. Only block 3 moves, so the slope is fitted
@@ -142,15 +172,28 @@ real benchmark labels.
 
 ### Result
 
-Out-of-fold, `kmer+positional+structure` with the 5/8/1 weights:
+Out-of-fold on the committed folds, `kmer+positional+structure`, 5/8/1 weights,
+three seeds, both head sets at `beta = 0.7`, stacker at `lam = 0.6`:
 
 | block | points | available |
 |---|---|---|
-| 1. IRES prediction accuracy (AUPRC) | 13.80 | 21 |
-| 2. Quantitative activity, rank | 6.74 | 18 |
-| 3. Quantitative activity, magnitude | 1.11 | 15 |
-| 4. Cell-type discrimination | 16.34 | 21 |
-| **total** | **37.99** | **75** |
+| 1. IRES prediction accuracy (AUPRC) | 13.87 | 21 |
+| 2. Quantitative activity, rank | 7.14 | 18 |
+| 3. Quantitative activity, magnitude | 1.22 | 15 |
+| 4. Cell-type discrimination | 16.92 | 21 |
+| **total** | **39.15** | **75** |
+
+How it got there, and the nine things that did not work, are in
+[docs/RESULTS.md](docs/RESULTS.md):
+
+| step | total |
+|---|---|
+| 5-mers + LightGBM per cell type | 36.29 |
+| + positional composition, + secondary structure | 36.64 |
+| + training weight on the actives (5/8/1) | 37.99 |
+| + three seeds averaged | 38.51 |
+| + mean/delta heads, `beta = 0.7` | 38.66 |
+| + linear stacker, `lam = 0.6` | **39.15** |
 
 Every run is in `experiments/results.csv`. LightGBM is not bit-reproducible
 across thread counts, so totals move by a few tenths between machines; we treat
@@ -229,18 +272,24 @@ poorly — those labels measure a different quantity.
 
 ## Deliverables
 
-**Warm-up (not scored).** Assembled training set: composition table (positives/negatives by
-source), a paragraph each on positive- and negative-set strategy, and distributions of length,
-GC content and secondary-structure features.
+**Warm-up (not scored).** [docs/warmup.md](docs/warmup.md) — 32 Rfam IRES families, 3257
+positives after de-duplication, three negative sets (dinucleotide-preserving shuffles, reverse
+complements, RefSeq viral CDS fragments), with composition, length, GC and MFE tables.
+⚠️ The distributions are given as **tables, not plots**; the plots the brief asks for are the
+one piece still missing.
 
 **Main problem.** The screening pipeline, plus:
 
-1. `submission_[Team].csv` — predicted relative activity per benchmark sequence and cell type, formatted according to submission template
+1. `submission_[Team].csv` — ⏸️ **not produced yet: the benchmark set has not been released.**
+   `Submission/submission_template.csv` is 271 rows with no `guid` and no `sequence`. One
+   command produces the file the moment the data arrives; the inference path is verified from
+   a clean clone.
 2. A reproducible repository — README.md, environment.yml, fixed seed, and an
    inference script taking submission-formatted CSV (without predictions) and writing the submission format.
 
-**Bonus (optional).** A single-cell-type specialist model trained only on that cell type's MPRA
-data, with the same deliverables.
+**Bonus (optional).** Hepatocytes. `models.fit_cell()` trains each head on its own cell type's
+labels only, so the hepatocyte head has never seen `rel_mtubes` or `rel_tcell` — the constraint
+holds by construction. Current estimate ≈ 4.0 / 9 on CV.
 
 ## Submission format
 
