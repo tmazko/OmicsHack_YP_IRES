@@ -33,3 +33,4 @@ date,who,branch,feature_set,model,S1,S2,S3,S4,total
 2026-12-20,mazko,external-rfam,kmer+positional+structure+external,lgbm 5/8/1 + mean/delta + stacker + Rfam IRES score,13.78,7.26,1.24,16.91,39.19
 2026-12-20,tanya,cnn-dilated-alone,one-hot 4x1024,"dilated CNN, 2 seeds, 5 folds",9.42,2.31,0.16,11.04,22.93
 2026-12-20,tanya,cnn-in-stacker,kmer+positional+structure,"stacker with CNN as 3 extra columns, lam=0.3",13.88,6.88,1.15,16.87,38.78
+2026-12-20,mazko,plm-nt500m,kmer+positional+structure+plm,lgbm 5/8/1 + mean/delta + stacker + NT-500m PCA64,13.87,7.62,1.28,16.88,39.65

@@ -44,6 +44,9 @@ N_COMPONENTS = 64
 #: training and the benchmark land in the same space.
 _PCA_CACHE: dict = {}
 
+#: Paths of PCA bases this process fitted and froze, for the run log.
+_CACHE_NOTE: list = []
+
 
 def _artifact(name):
     return paths.ARTIFACTS / name
@@ -81,17 +84,49 @@ def _load(pooling: str):
     return emb, guids
 
 
+def _pca_path(pooling: str, n_components) -> "paths.Path":
+    return paths.ARTIFACTS / f"embeddings_pca_{pooling}_{n_components}.joblib"
+
+
 def _project(emb: np.ndarray, pooling: str, n_components) -> np.ndarray:
+    """Project onto a PCA basis that is fitted **once** and then frozen on disk.
+
+    This matters, and it is not a detail. The basis used to be refitted on
+    whatever array happened to be loaded. Compute the benchmark's embeddings,
+    and the stored matrix is no longer the one the model was trained on: the
+    components rotate, every learned split lands somewhere else, and nothing
+    raises -- the predictions are simply wrong. Freezing the fitted PCA next to
+    the embeddings makes training and inference share one basis by construction.
+
+    Delete `embeddings_pca_*.joblib` to refit, e.g. after recomputing the
+    embeddings with a different model.
+    """
     if n_components is None:
         return emb
     key = (pooling, n_components)
     if key not in _PCA_CACHE:
+        import joblib
         from sklearn.decomposition import PCA
 
-        k = min(n_components, *emb.shape)
-        pca = PCA(n_components=k, random_state=0).fit(emb)
-        _PCA_CACHE[key] = pca
-    return _PCA_CACHE[key].transform(emb)
+        path = _pca_path(pooling, n_components)
+        if path.exists():
+            _PCA_CACHE[key] = joblib.load(path)
+        else:
+            k = min(n_components, *emb.shape)
+            pca = PCA(n_components=k, random_state=0).fit(emb)
+            paths.ensure_dirs()
+            joblib.dump(pca, path)
+            _CACHE_NOTE.append(str(path))
+            _PCA_CACHE[key] = pca
+
+    pca = _PCA_CACHE[key]
+    if emb.shape[1] != pca.n_features_in_:
+        raise ValueError(
+            f"{_pca_path(pooling, n_components).name} was fitted on "
+            f"{pca.n_features_in_}-dimensional embeddings but these are "
+            f"{emb.shape[1]}-dimensional. Delete it to refit."
+        )
+    return pca.transform(emb)
 
 
 def add(df: pd.DataFrame, pooling: str = None, n_components=...) -> pd.DataFrame:
