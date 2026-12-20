@@ -329,3 +329,25 @@ actives).
 
 Organizer-provided task description, MPRA training data, benchmark template and scoring leaflet
 belong to Yuria-Pharm (YP Biotech) or corresponding rights holders and are used here for the educational purposes only. Check with the organizers before redistributing them.
+
+## For the organizers: reproducing the final model
+
+The final model is the `src/` pipeline, not a notebook. The trained bundle
+(`experiments/artifacts/model.joblib`) is not in git, so it has to be retrained
+after cloning:
+
+```bash
+conda env create -f environment.yml && conda activate ires
+
+# train the final model (~60 min on 16 cores the first time, no GPU)
+python -m src.train --sets kmer positional structure \
+                    --name reproduce --model "lgbm 5/8/1 seeds=0,1,2 beta=0.7 stacker lam=0.6"
+
+# predict: input needs only guid,sequence
+python -m src.predict benchmark.csv Submission/submission_DetransformedLatte.csv
+```
+
+Pass `--sets kmer positional structure` explicitly: running `python -m src.train`
+without it trains the 5-mer baseline only. The NT-500m embeddings (`plm` set)
+are intentionally not part of the final model. Expected CV score: **39.15 / 75**.
+Full details: [Submission/HOW_TO_REPRODUCE.md](Submission/HOW_TO_REPRODUCE.md).
