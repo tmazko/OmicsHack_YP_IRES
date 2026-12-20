@@ -275,8 +275,8 @@ poorly — those labels measure a different quantity.
 **Warm-up (not scored).** [docs/warmup.md](docs/warmup.md) — 32 Rfam IRES families, 3257
 positives after de-duplication, three negative sets (dinucleotide-preserving shuffles, reverse
 complements, RefSeq viral CDS fragments), with composition, length, GC and MFE tables.
-⚠️ The distributions are given as **tables, not plots**; the plots the brief asks for are the
-one piece still missing.
+Distributions of length, GC, MFE per nucleotide and poly-pyrimidine tract are plotted in
+`docs/figs/warmup_sets.png` and `warmup_negatives.png`.
 
 **Main problem.** The screening pipeline, plus:
 
