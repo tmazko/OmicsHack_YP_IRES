@@ -11,3 +11,6 @@ __pycache__/
 *.pkl
 out.csv
 experiments/artifacts/
+
+# local tooling config, not part of the deliverable
+.mcp.json
